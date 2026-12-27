@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Catat Telur</title>
+<meta name="description" content="Catatan harian peternak ayam petelur: telur, pakan, biaya, dan untung.">
+<meta name="theme-color" content="#1F5C45">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon/ikon-192.png">
+<link rel="apple-touch-icon" href="ikon/ikon-180.png">
+<meta name="apple-mobile-web-app-title" content="Catat Telur">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="awal">
+<header><div><span id="sub"></span><h1 id="judul">Catat Telur</h1></div><button id="atur" data-aksi="layar" data-nilai="Atur">Atur</button></header>
+<div id="contoh" hidden><span><strong>Ini data contoh.</strong> Silakan coba-coba.</span><button class="kecil" data-aksi="selesaiContoh">Pakai data saya</button></div>
+<main id="gulir"><div id="isi"></div></main>
+<nav aria-label="Menu utama"><strong>Catat Telur</strong>
+<button data-menu data-aksi="layar" data-nilai="Catat">Catat</button>
+<button data-menu data-aksi="layar" data-nilai="Riwayat">Riwayat</button>
+<button data-menu data-aksi="layar" data-nilai="Biaya">Biaya</button>
+<button data-menu data-aksi="layar" data-nilai="Untung">Untung</button>
+<button data-menu data-aksi="layar" data-nilai="Harga">Harga</button></nav>
+<div id="pesan" role="status" aria-live="polite"></div>
+<dialog id="dialog"></dialog>
+<input id="berkas" type="file" accept=".txt,.json,text/plain,application/json" hidden>
+<noscript>Aplikasi ini perlu JavaScript.</noscript>
+<script src="hitung.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
