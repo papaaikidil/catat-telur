@@ -1,6 +1,6 @@
 /* Supaya aplikasi terbuka tanpa internet.
    SETIAP KALI mengubah file aplikasi, naikkan angka VERSI supaya HP pengguna mengambil yang baru. */
-const VERSI = 'catat-telur-3';
+const VERSI = 'catat-telur-4';
 const BERKAS = ['./', 'index.html', 'style.css', 'hitung.js', 'app.js', 'manifest.webmanifest', 'ikon/ikon-192.png', 'ikon/ikon-512.png', 'ikon/ikon-180.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSI).then((c) => c.addAll(BERKAS.map((b) => new Request(b, { cache: 'reload' })))).then(() => self.skipWaiting()));
