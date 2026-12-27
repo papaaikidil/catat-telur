@@ -100,7 +100,7 @@
 
   function layarCatat() {
     const ks = kandangAktif(S.tgl);
-    if (!ks.length) return pilihTgl() + ket('Belum ada ayam pada tanggal ini. Geser ke tanggal lain, atau tambahkan ayam dulu.') + besar('+ Beli ayam', 'buka', 'data-nilai="Tambah"');
+    if (!ks.length) return pilihTgl() + ket('Belum ada ayam pada tanggal ini. Geser ke tanggal lain, atau tambahkan ayam dulu.') + besar('+ Tambah ayam / kandang', 'buka', 'data-nilai="Tambah"');
     if (!ks.some((k) => k.id === S.kid)) S.kid = (ks.find((k) => !catatan(S.tgl, k.id)) || ks[0]).id;
     const k = ks.find((x) => x.id === S.kid), d = draf(), r = H.terakhir(db, S.kid, H.geser(S.tgl, -1), 7), sudah = catatan(S.tgl, S.kid);
     const dulu = (f) => (r ? (r.tgl === H.geser(S.tgl, -1) ? 'Kemarin ' : pendek(r.tgl) + ': ') + f(r) : 'Belum ada catatan');
@@ -112,7 +112,7 @@
       kolom('Pakan habis (kg)', 'pakan', d.pakan, { ket: dulu((x) => kom(x.pakan)), mode: 'decimal', bentuk: 'desimal' }) +
       kolom('Ayam mati', 'mati', d.mati, { ket: 'Kosongkan jika tak ada' }),
       `<div class="nilai" id="nilai">${nilai()}</div>` + besar(sudah ? 'Simpan perubahan' : 'Simpan ' + esc(k.nama), 'simpanCatat') +
-      (sudah ? biasa('Hapus catatan ini', 'hapusCatat') : '') + biasa('Beli / jual ayam', 'buka', 'data-nilai="Ayam"') +
+      (sudah ? biasa('Hapus catatan ini', 'hapusCatat') : '') + biasa('Tambah / jual ayam', 'buka', 'data-nilai="Ayam"') +
       (perluCadangan ? `<div class="ingat"><strong>Data belum dicadangkan</strong><span>Kalau HP hilang atau rusak, catatan ikut hilang.</span>${biasa('Simpan cadangan', 'cadangkan')}</div>` : ''));
   }
 
@@ -267,14 +267,17 @@
   function layarAyam() {
     const gerak = [...db.ayam].sort((a, b) => (a.tgl < b.tgl ? 1 : -1)), nama = (id) => esc((db.kandang.find((k) => k.id === id) || {}).nama || '');
     return dua(db.kandang.map((k) => { const x = H.kelompok(db, k.id, kini); return `<div class="kartu"><div class="garis akhir"><strong>${esc(k.nama)}</strong><strong>${titik(Math.max(0, x.hidup))} ekor</strong></div><div class="garis"><small>Beli ${titik(x.beli)} · mati ${titik(x.mati)} · afkir ${titik(x.jual)}</small><button class="kecil" data-aksi="gantiNama" data-nilai="${esc(k.id)}">Ganti nama</button></div></div>`; }).join(''),
-      besar('+ Beli ayam', 'buka', 'data-nilai="Tambah"') + biasa('Jual ayam afkir', 'buka', 'data-nilai="Jual"') +
+      besar('+ Tambah ayam / kandang', 'buka', 'data-nilai="Tambah"') + biasa('Jual ayam afkir', 'buka', 'data-nilai="Jual"') +
       (gerak.length ? kartu('<h2>Catatan beli dan jual</h2>' + gerak.map((x) => `<div class="garis"><span><strong>${x.jenis === 'beli' ? 'Beli' : 'Jual afkir'} ${titik(x.ekor)} ekor</strong><br>${nama(x.kandang)} · ${namaTgl(x.tgl)}<br>${rp(x.uang)}</span><button class="kecil" data-aksi="hapusAyam" data-nilai="${esc(x.id)}">Hapus</button></div>`).join('')) : ''));
   }
   const cariKandang = (n) => db.kandang.find((k) => k.nama.toLowerCase() === n.trim().toLowerCase());
-  const ketKandang = () => { const n = (S.f.nk || '').trim(), k = n && cariKandang(n); return !n ? 'Tulis nama kandang' : k ? `Sudah ada ${titik(H.hidup(db, k.id, kini))} ekor` : 'Kandang baru'; };
   const totalBeli = () => { const t = bulat(S.f.jml) * bulat(S.f.harga); return t ? 'Total ' + rp(t) : 'Total uang muncul di sini'; };
-  const formAyam = () => kolom('Kandang', 'nk', S.f.nk, { mode: 'text', bentuk: 'teks', kelas: 'teks', ket: `<span id="ketKandang">${esc(ketKandang())}</span>` }) + kolom('Jumlah (ekor)', 'jml', S.f.jml) + kolom('Harga 1 ekor (Rp)', 'harga', S.f.harga, { ket: `<span id="totalBeli">${totalBeli()}</span>`, kelas: 'uang' }) + kolom('Tanggal beli', 'tglAyam', S.f.tglAyam, { jenis: 'date', bentuk: 'teks', kelas: 'tanggal', maks: kini });
-  function layarTambah() { return `<div class="sempit">${formAyam()}${besar('Simpan', 'simpanBeli')}${biasa('Batal', 'buka', 'data-nilai="Ayam"')}</div>`; }
+  const namaBaru = () => { for (let i = 0; i < 26; i++) { const n = 'Kandang ' + String.fromCharCode(65 + i); if (!cariKandang(n)) return n; } return 'Kandang baru'; };
+  function layarTambah() {
+    const baru = S.f.kid === 'baru';
+    const pilihan = db.kandang.map((k) => `<button class="pilihan" aria-pressed="${S.f.kid === k.id}" data-aksi="beliKe" data-nilai="${esc(k.id)}"><span>${esc(k.nama)}</span><small>isi ${titik(H.hidup(db, k.id, kini))} ekor</small></button>`).join('') + `<button class="pilihan" aria-pressed="${baru}" data-aksi="beliKe" data-nilai="baru"><span>+ Kandang baru</span><small>belum ada di daftar</small></button>`;
+    return `<div class="sempit"><h2>Ayamnya masuk ke kandang mana?</h2><div class="pilihan-kisi">${pilihan}</div>${S.f.kid ? (baru ? kolom('Nama kandang', 'nk', S.f.nk, { mode: 'text', bentuk: 'teks', kelas: 'teks' }) : '') + kolom('Jumlah ayam', 'jml', S.f.jml, { ket: 'yang baru masuk' }) + kolom('Harga 1 ayam (Rp)', 'harga', S.f.harga, { ket: `<span id="totalBeli">${totalBeli()}</span>`, kelas: 'uang' }) + kolom('Tanggal beli', 'tglAyam', S.f.tglAyam, { jenis: 'date', bentuk: 'teks', kelas: 'tanggal', maks: kini }) + besar(baru ? 'Simpan kandang baru' : 'Tambahkan ke ' + esc(db.kandang.find((k) => k.id === S.f.kid).nama), 'simpanBeli') : ''}${biasa('Batal', 'buka', 'data-nilai="Ayam"')}</div>`;
+  }
   function layarJual() {
     const ks = db.kandang.filter((k) => H.hidup(db, k.id, kini) > 0);
     if (!ks.length) return ket('Belum ada ayam yang bisa dijual.') + biasa('Kembali', 'buka', 'data-nilai="Ayam"');
@@ -283,12 +286,13 @@
   }
   const tglSah = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(t || '') && t <= kini && t >= '2015-01-01');
   function simpanBeli() {
-    const nama = (S.f.nk || '').trim(), n = bulat(S.f.jml), h = bulat(S.f.harga), tgl = S.f.tglAyam;
+    const lama = S.f.kid && S.f.kid !== 'baru' ? db.kandang.find((x) => x.id === S.f.kid) : null, nama = lama ? lama.nama : (S.f.nk || '').trim(), n = bulat(S.f.jml), h = bulat(S.f.harga), tgl = S.f.tglAyam;
     if (!nama) return toast('Tulis dulu nama kandangnya.', true), false;
     if (!n) return toast('Isi dulu jumlah ayam.', true), false;
     if (!h) return toast('Isi dulu harga 1 ekor ayam.', true), false;
     if (!tglSah(tgl)) return toast('Tanggal beli belum benar.', true), false;
-    let k = cariKandang(nama);
+    if (!lama && cariKandang(nama)) return toast(`${nama} sudah ada. Pilih di daftar kandang, atau pakai nama lain.`, true), false;
+    let k = lama;
     return ubah((x) => { if (!k) { k = { id: idBaru(), nama }; x.kandang.push(k); } x.ayam.push({ id: idBaru(), tgl, kandang: k.id, jenis: 'beli', ekor: n, uang: n * h }); });
   }
   function simpanJual() {
@@ -365,7 +369,7 @@
     const ekor = titik(H.totalHidup(db, kini)) + ' ekor ayam';
     if (S.layar === 'Untung') { const u = H.untung(db, kini, S.masa); return [{ 1: 'Hari ini', 7: '7 hari terakhir', 30: '30 hari terakhir' }[S.masa], u.hari ? (u.bersih < 0 ? 'Rugi ' : 'Untung ') + 'Rp' + titik(u.bersih) : 'Untung']; }
     if (S.layar === 'Catat') { const k = db.kandang.find((x) => x.id === S.kid); return [k ? `${k.nama} · ${titik(ayamForm())} ekor` : ekor, 'Catat telur']; }
-    return { Riwayat: ['Semua catatan', 'Riwayat'], Biaya: ['Selain pakan', 'Biaya'], Harga: ['Ubah harga, lihat hasilnya', 'Cek Harga'], Ayam: [ekor, 'Ayam saya'], Tambah: [ekor, 'Beli ayam'], Jual: [ekor, 'Jual ayam afkir'], Atur: [ekor, 'Atur'] }[S.layar];
+    return { Riwayat: ['Semua catatan', 'Riwayat'], Biaya: ['Selain pakan', 'Biaya'], Harga: ['Ubah harga, lihat hasilnya', 'Cek Harga'], Ayam: [ekor, 'Ayam saya'], Tambah: [ekor, 'Tambah ayam'], Jual: [ekor, 'Jual ayam afkir'], Atur: [ekor, 'Atur'] }[S.layar];
   }
   function gambar(atas) {
     const awal = !db.kandang.length, isiLayar = awal ? layarAwal() : LAYAR[S.layar](), [a, b] = awal ? [S.langkah ? `Langkah ${S.langkah} dari 3` : 'Selamat datang di', 'Catat Telur'] : kepala();
@@ -381,7 +385,7 @@
     S.layar = l; S.wa = false; S.buka = null; S.batang = null; S.hp = S.ht = null;
     if (l === 'Catat' || l === 'Biaya') S.tgl = kini;
     if (l === 'Catat') S.kid = null;
-    if (l === 'Tambah') S.f = { nk: (db.kandang[0] || {}).nama || 'Kandang A', jml: '', harga: '', tglAyam: kini };
+    if (l === 'Tambah') S.f = { kid: null, nk: namaBaru(), jml: '', harga: '', tglAyam: kini };
     if (l === 'Jual') S.f = { kid: null, jml: '', uang: '', tglAyam: kini };
     gambar(true);
   }
@@ -419,7 +423,8 @@
     wa: () => { S.wa = !S.wa; gambar(); },
     perbaiki: (n) => { S.layar = 'Catat'; S.tgl = n; S.kid = null; gambar(true); },
     biayaTgl: (n) => { S.layar = 'Biaya'; S.tgl = n; gambar(true); },
-    simpanBeli: () => { if (simpanBeli()) { const n = S.f.nk.trim(), j = bulat(S.f.jml); S.layar = 'Ayam'; toast(`${titik(j)} ayam masuk ke ${n}.`); gambar(true); } },
+    simpanBeli: () => { if (simpanBeli()) { const n = db.kandang.find((k) => k.id === db.ayam[db.ayam.length - 1].kandang).nama, j = bulat(S.f.jml); S.layar = 'Ayam'; toast(`${titik(j)} ayam masuk ke ${n}.`); gambar(true); } },
+    beliKe: (n) => { S.f.kid = n; gambar(); },
     jualDari: (n) => { S.f.kid = n; gambar(); },
     simpanJual,
     hapusAyam: async (n) => {
@@ -460,7 +465,7 @@
       t.setSelectionRange(p, p);
     } else if (t.dataset.bentuk === 'desimal') { const b = t.value.replace(/[^\d.,]/g, ''); if (b !== t.value) t.value = b; }
     const v = t.value;
-    if (!db.kandang.length || S.layar === 'Tambah' || S.layar === 'Jual') { S.f[q] = v; if ($('ketKandang')) $('ketKandang').textContent = ketKandang(); if ($('totalBeli')) $('totalBeli').textContent = totalBeli(); }
+    if (!db.kandang.length || S.layar === 'Tambah' || S.layar === 'Jual') { S.f[q] = v; if ($('totalBeli')) $('totalBeli').textContent = totalBeli(); }
     else if (S.layar === 'Catat') { draf()[q] = v; $('nilai').innerHTML = nilai(); }
     else if (S.layar === 'Biaya') { drafBiaya()[q] = v; $('tombolBiaya').textContent = teksBiaya(); }
     else if (S.layar === 'Harga') { S[q] = v; $('hasilHarga').innerHTML = hasilHarga(); }
