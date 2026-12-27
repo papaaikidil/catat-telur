@@ -1,7 +1,7 @@
 /* Layar Catat Telur. Hitungannya ada di hitung.js. */
 (function () {
   'use strict';
-  const H = window.Hitung, KUNCI = 'catat-telur-v1', DRAF = 'catat-telur-draf', VERSI = '7';
+  const H = window.Hitung, KUNCI = 'catat-telur-v1', DRAF = 'catat-telur-draf', VERSI = '8';
   const $ = (id) => document.getElementById(id);
 
   /* ---------- simpan & baca data ---------- */
@@ -100,7 +100,10 @@
     const persen = ekor ? Math.round(b / ekor * 100) : 0, rasio = kg ? pk / kg : 0;
     const t = !isi(d.butir) ? ['–', 'Isi jumlah telur'] : persen > 105 ? ['Cek lagi', 'Telur lebih banyak dari ayam'] : [persen >= 80 ? 'Bagus' : persen >= 70 ? 'Cukup' : 'Kurang', persen + ' dari 100 ayam bertelur'];
     const p = !kg || !pk ? ['–', 'Isi berat telur dan pakan'] : [rasio <= 2.3 ? 'Hemat' : rasio <= 2.5 ? 'Cukup' : 'Boros', kom(rasio) + ' kg pakan jadi 1 kg telur'];
-    return `<div><small>Telur</small><strong>${t[0]}</strong><small>${t[1]}</small></div><div><small>Pakan</small><strong>${p[0]}</strong><small>${p[1]}</small></div>`;
+    /* Ukuran menurut SNI 3926:2023: kecil di bawah 50 gram, sedang 50-60, besar di atas 60. Telur ayam ras umumnya 50-70 gram. */
+    const gram = kg && b ? kg * 1000 / b : 0, rata = '1 butir rata-rata ' + kom(gram) + ' gram';
+    const w = !gram ? ['–', !isi(d.butir) ? 'Isi jumlah dan berat telur' : 'Isi setelah ditimbang'] : gram < 40 || gram > 75 ? ['Cek lagi', rata + ', tidak wajar'] : [gram < 50 ? 'Kecil' : gram <= 60 ? 'Sedang' : 'Besar', rata + (gram < 50 ? ', di bawah normal' : gram > 70 ? ', di atas normal' : ', normal')];
+    return [['Jumlah telur', t], ['Ukuran telur', w], ['Pakan', p]].map(([n, x]) => `<div><span><b>${n}</b><small>${x[1]}</small></span><strong>${x[0]}</strong></div>`).join('');
   }
 
   function layarCatat() {
@@ -116,7 +119,7 @@
       (beres && sudah.kg == null ? `<div class="awas"><strong>Berat telur belum diisi</strong><span>Jumlah telur ${esc(k.nama)} sudah tersimpan. Isi beratnya setelah ditimbang, supaya untungnya bisa dihitung.</span></div>` : beres ? `<div class="beres"><strong>✓ ${esc(k.nama)} sudah dicatat</strong><span>Salah isi? Ganti angkanya di bawah, lalu simpan lagi.</span>${semua && S.tgl === kini ? biasa('Lihat untung hari ini', 'layar', 'data-nilai="Untung"') : ''}</div>` : '') +
       kolom('Telur (butir)', 'butir', d.butir, { ket: petunjuk((x) => titik(x.butir), 'semua telur hari itu') }) +
       kolom('Berat telur (kg)', 'kg', d.kg, { ket: 'boleh diisi nanti', mode: 'decimal', bentuk: 'desimal' }) +
-      kolom('Pakan habis (kg)', 'pakan', d.pakan, { ket: petunjuk((x) => kom(x.pakan), 'yang dimakan ayam'), mode: 'decimal', bentuk: 'desimal' }) +
+      kolom('Pakan (kg)', 'pakan', d.pakan, { ket: petunjuk((x) => kom(x.pakan), 'yang dimakan ayam'), mode: 'decimal', bentuk: 'desimal' }) +
       kolom('Ayam mati', 'mati', d.mati, { ket: 'isi kalau ada' }),
       besar(sudah ? 'Simpan perubahan' : 'Simpan ' + esc(k.nama), 'simpanCatat') + `<div class="nilai" id="nilai">${nilai()}</div>` +
       (sudah ? biasa('Hapus catatan ini', 'hapusCatat') : '') + biasa('Tambah / jual ayam', 'buka', 'data-nilai="Ayam"') +
