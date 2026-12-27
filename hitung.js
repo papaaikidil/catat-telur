@@ -68,12 +68,12 @@
   }
 
   /* ---------- rekap ---------- */
-  const rekKosong = () => ({ butir: 0, kg: 0, pakan: 0, mati: 0, uangTelur: 0, uangPakan: 0, biaya: 0, beli: 0, afkir: 0, hari: 0 });
+  const rekKosong = () => ({ butir: 0, kg: 0, pakan: 0, mati: 0, uangTelur: 0, uangPakan: 0, biaya: 0, beli: 0, afkir: 0, hari: 0, belum: 0 });
   const jumlah = (xs) => xs.reduce((o, x) => { for (const q in o) o[q] += x[q]; return o; }, rekKosong());
 
   function rekHari(db, tgl) {
     const o = rekKosong(), h = db.harian[tgl], g = hargaPada(db, tgl);
-    if (h) for (const kid in h) { const r = h[kid]; o.butir += r.butir; o.kg += r.kg; o.pakan += r.pakan; o.mati += r.mati; o.hari = 1; }
+    if (h) for (const kid in h) { const r = h[kid]; o.butir += r.butir; if (r.kg == null) o.belum++; else o.kg += r.kg; o.pakan += r.pakan; o.mati += r.mati; o.hari = 1; }
     o.uangTelur = o.kg * g.ht; o.uangPakan = o.pakan * g.hp;
     for (const b of db.biaya) if (b.tgl === tgl) o.biaya += b.rp;
     for (const a of db.ayam) if (a.tgl === tgl) o[a.jenis === 'beli' ? 'beli' : 'afkir'] += a.uang;
@@ -100,30 +100,32 @@
     return null;
   }
 
-  function untung(db, hariIni, n) {
-    const g = hargaPada(db, hariIni), rata = biayaRata(db, hariIni), sisih = sisihHari(db, hariIni);
-    let jual = 0, pakan = 0, kg = 0, hari = 0, dicatat = 0, perlu = 0;
-    if (n === 1) {
-      for (const k of db.kandang) {
-        if (!hidup(db, k.id, hariIni)) continue;
-        perlu++;
-        const r = terakhir(db, k.id, hariIni, 7);
-        if (!r) continue;
-        if (r.tgl === hariIni) dicatat++;
-        kg += r.kg; jual += r.kg * g.ht; pakan += r.pakan * g.hp;
-      }
-      hari = kg || pakan ? 1 : 0;
-    } else {
-      const o = jumlah(rentang(geser(hariIni, 1 - n), hariIni).map((t) => rekHari(db, t)));
-      kg = o.kg; jual = o.uangTelur; pakan = o.uangPakan; hari = o.hari;
-    }
-    const lain = rata.total * hari, tabungan = sisih * hari;
-    return { kg, jual, pakan, lain, sisih: tabungan, bersih: jual - pakan - lain - tabungan, hari, dicatat, perlu, per: rata.per };
+  /* Berat telur boleh menyusul (kg: null). Untung hanya dihitung dari hari yang beratnya sudah terisi semua,
+     tidak pernah dari perkiraan. Semua kandang yang ada ayamnya juga harus sudah dicatat. */
+  function lengkap(db, tgl) {
+    const r = Object.values(db.harian[tgl] || {});
+    if (!r.length || r.some((x) => x.kg == null)) return false;
+    return db.kandang.every((k) => db.harian[tgl][k.id] || !hidup(db, k.id, tgl));
   }
 
-  /* Modal 1 kg telur, dari rata-rata 7 hari tercatat yang terbaru. */
+  function untung(db, hariIni, n) {
+    const rata = biayaRata(db, hariIni);
+    let tgls, tercatat = 0;
+    if (n === 1) {
+      tgls = rentang(geser(hariIni, -7), hariIni).filter((t) => lengkap(db, t)).slice(-1);
+      tercatat = tgls.length;
+    } else {
+      const semua = rentang(geser(hariIni, 1 - n), hariIni).filter((t) => Object.keys(db.harian[t] || {}).length);
+      tercatat = semua.length; tgls = semua.filter((t) => lengkap(db, t));
+    }
+    const o = jumlah(tgls.map((t) => rekHari(db, t))), hari = tgls.length, lain = rata.total * hari, sisih = sisihHari(db, hariIni) * hari;
+    return { kg: o.kg, jual: o.uangTelur, pakan: o.uangPakan, lain, sisih, bersih: o.uangTelur - o.uangPakan - lain - sisih, hari, tercatat, tgl: tgls[tgls.length - 1] || null, per: rata.per };
+  }
+
+  /* Modal 1 kg telur, dari 7 hari lengkap yang terbaru. */
   function modalKg(db, hariIni, hp) {
-    const tgls = Object.keys(db.harian).filter((t) => t <= hariIni && Object.keys(db.harian[t]).length).sort().slice(-7);
+    const tgls = [];
+    for (const t of Object.keys(db.harian).filter((x) => x <= hariIni).sort().reverse()) { if (lengkap(db, t)) tgls.push(t); if (tgls.length === 7) break; }
     if (!tgls.length) return null;
     const o = jumlah(tgls.map((t) => rekHari(db, t)));
     if (!o.kg) return null;
@@ -144,7 +146,7 @@
     db.harga = x.harga.filter((h) => h && tglOk(h.tgl)).map((h) => ({ tgl: h.tgl, hp: angka(h.hp), ht: angka(h.ht) }));
     for (const t in x.harian) {
       if (!tglOk(t) || !x.harian[t]) continue;
-      for (const k in x.harian[t]) { const r = x.harian[t][k]; if (ada.has(k) && r) (db.harian[t] = db.harian[t] || {})[k] = { butir: angka(r.butir), kg: angka(r.kg), pakan: angka(r.pakan), mati: angka(r.mati) }; }
+      for (const k in x.harian[t]) { const r = x.harian[t][k]; if (ada.has(k) && r) (db.harian[t] = db.harian[t] || {})[k] = { butir: angka(r.butir), kg: r.kg === null ? null : angka(r.kg), pakan: angka(r.pakan), mati: angka(r.mati) }; }
     }
     if (x.atur) db.atur = { hj: angka(x.atur.hj), bln: angka(x.atur.bln) || 18 };
     return db;
@@ -172,6 +174,6 @@
     return db;
   }
 
-  const H = { KATEGORI, teksTgl, keTgl, geser, rentang, kosong, hargaPada, kelompok, hidup, totalHidup, sisihHari, jumlah, rekHari, uangMasuk, uangKeluar, tanggalAwal, biayaRata, terakhir, untung, modalKg, periksa, buatContoh };
+  const H = { KATEGORI, teksTgl, keTgl, geser, rentang, kosong, hargaPada, kelompok, hidup, totalHidup, sisihHari, jumlah, rekHari, uangMasuk, uangKeluar, tanggalAwal, biayaRata, terakhir, lengkap, untung, modalKg, periksa, buatContoh };
   if (typeof module !== 'undefined' && module.exports) module.exports = H; else akar.Hitung = H;
 })(this);

@@ -18,5 +18,5 @@ Cadangan dibuat lewat **Atur → Simpan cadangan**.
 - Setelah mengubah file, naikkan angka `VERSI` di `sw.js` dan `app.js` (harus sama).
 
 ## Cara menghitung modal 1 kg telur
-(uang pakan + rata-rata biaya lain + tabungan ganti ayam) dibagi kg telur siap jual, dari 7 hari catatan terakhir.
+(uang pakan + rata-rata biaya lain + tabungan ganti ayam) dibagi berat telur, dari 7 hari terakhir yang catatannya lengkap. Berat telur boleh diisi menyusul dan tidak pernah diperkirakan.
 Tabungan ganti ayam = (uang beli ayam − perkiraan harga afkir ayam yang masih hidup) ÷ lama bertelur.

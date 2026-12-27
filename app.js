@@ -1,7 +1,7 @@
 /* Layar Catat Telur. Hitungannya ada di hitung.js. */
 (function () {
   'use strict';
-  const H = window.Hitung, KUNCI = 'catat-telur-v1', DRAF = 'catat-telur-draf', VERSI = '6';
+  const H = window.Hitung, KUNCI = 'catat-telur-v1', DRAF = 'catat-telur-draf', VERSI = '7';
   const $ = (id) => document.getElementById(id);
 
   /* ---------- simpan & baca data ---------- */
@@ -90,7 +90,7 @@
   const teksKg = (n) => String(n).replace('.', ',');
   function draf() {
     const q = kunciDraf();
-    if (!S.d[q]) { const r = catatan(S.tgl, S.kid); S.d[q] = r ? { butir: titik(r.butir), kg: teksKg(r.kg), pakan: teksKg(r.pakan), mati: r.mati ? titik(r.mati) : '' } : { butir: '', kg: '', pakan: '', mati: '' }; }
+    if (!S.d[q]) { const r = catatan(S.tgl, S.kid); S.d[q] = r ? { butir: titik(r.butir), kg: r.kg == null ? '' : teksKg(r.kg), pakan: teksKg(r.pakan), mati: r.mati ? titik(r.mati) : '' } : { butir: '', kg: '', pakan: '', mati: '' }; }
     return S.d[q];
   }
   const ayamForm = () => H.hidup(db, S.kid, S.tgl) + ((catatan(S.tgl, S.kid) || {}).mati || 0);
@@ -99,34 +99,41 @@
     const d = draf(), ekor = ayamForm(), b = bulat(d.butir), kg = desimal(d.kg), pk = desimal(d.pakan);
     const persen = ekor ? Math.round(b / ekor * 100) : 0, rasio = kg ? pk / kg : 0;
     const t = !isi(d.butir) ? ['–', 'Isi jumlah telur'] : persen > 105 ? ['Cek lagi', 'Telur lebih banyak dari ayam'] : [persen >= 80 ? 'Bagus' : persen >= 70 ? 'Cukup' : 'Kurang', persen + ' dari 100 ayam bertelur'];
-    const p = !kg || !pk ? ['–', 'Isi telur (kg) dan pakan'] : [rasio <= 2.3 ? 'Hemat' : rasio <= 2.5 ? 'Cukup' : 'Boros', kom(rasio) + ' kg pakan jadi 1 kg telur'];
+    const p = !kg || !pk ? ['–', 'Isi berat telur dan pakan'] : [rasio <= 2.3 ? 'Hemat' : rasio <= 2.5 ? 'Cukup' : 'Boros', kom(rasio) + ' kg pakan jadi 1 kg telur'];
     return `<div><small>Telur</small><strong>${t[0]}</strong><small>${t[1]}</small></div><div><small>Pakan</small><strong>${p[0]}</strong><small>${p[1]}</small></div>`;
   }
 
   function layarCatat() {
     const ks = kandangAktif(S.tgl);
     if (!ks.length) return pilihTgl() + ket('Belum ada ayam pada tanggal ini. Geser ke tanggal lain, atau tambahkan ayam dulu.') + besar('+ Tambah ayam / kandang', 'buka', 'data-nilai="Tambah"');
-    if (!ks.some((k) => k.id === S.kid)) S.kid = (ks.find((k) => !catatan(S.tgl, k.id)) || ks[0]).id;
+    if (!ks.some((k) => k.id === S.kid)) S.kid = (ks.find((k) => !catatan(S.tgl, k.id)) || ks.find((k) => catatan(S.tgl, k.id).kg == null) || ks[0]).id;
     const k = ks.find((x) => x.id === S.kid), d = draf(), r = H.terakhir(db, S.kid, H.geser(S.tgl, -1), 7), sudah = catatan(S.tgl, S.kid);
     const dulu = (f) => (r ? (r.tgl === H.geser(S.tgl, -1) ? 'Kemarin ' : pendek(r.tgl) + ': ') + f(r) : null);
-    const petunjuk = (f, lain) => dulu(f) || lain, beres = sudah && !d.diketik, semua = ks.every((x) => catatan(S.tgl, x.id));
+    const petunjuk = (f, lain) => dulu(f) || lain, beres = sudah && !d.diketik, semua = ks.every((x) => catatan(S.tgl, x.id) && catatan(S.tgl, x.id).kg != null), tunggu = belumBerat();
     const perluCadangan = !db.contoh && Object.keys(db.harian).length >= 7 && (!db.cadangan || H.geser(db.cadangan, 14) < kini);
     return dua(
-      pilihTgl() + `<div class="chips">${ks.map((x) => pil((catatan(S.tgl, x.id) ? '✓ ' : '') + esc(x.nama), x.id === S.kid, 'kandang', x.id)).join('')}<button class="pil tambah" data-aksi="kandangBaru">+ Kandang</button></div>` +
-      (beres ? `<div class="beres"><strong>✓ ${esc(k.nama)} sudah dicatat</strong><span>Salah isi? Ganti angkanya di bawah, lalu simpan lagi.</span>${semua && S.tgl === kini ? biasa('Lihat untung hari ini', 'layar', 'data-nilai="Untung"') : ''}</div>` : '') +
+      pilihTgl() + `<div class="chips">${ks.map((x) => pil((catatan(S.tgl, x.id) && catatan(S.tgl, x.id).kg != null ? '✓ ' : '') + esc(x.nama) + (catatan(S.tgl, x.id) && catatan(S.tgl, x.id).kg == null ? ' · berat?' : ''), x.id === S.kid, 'kandang', x.id)).join('')}<button class="pil tambah" data-aksi="kandangBaru">+ Kandang</button></div>` +
+      (beres && sudah.kg == null ? `<div class="awas"><strong>Berat telur belum diisi</strong><span>Jumlah telur ${esc(k.nama)} sudah tersimpan. Isi beratnya setelah ditimbang, supaya untungnya bisa dihitung.</span></div>` : beres ? `<div class="beres"><strong>✓ ${esc(k.nama)} sudah dicatat</strong><span>Salah isi? Ganti angkanya di bawah, lalu simpan lagi.</span>${semua && S.tgl === kini ? biasa('Lihat untung hari ini', 'layar', 'data-nilai="Untung"') : ''}</div>` : '') +
       kolom('Telur (butir)', 'butir', d.butir, { ket: petunjuk((x) => titik(x.butir), 'semua telur hari itu') }) +
-      kolom('Telur siap jual (kg)', 'kg', d.kg, { ket: petunjuk((x) => kom(x.kg), 'hasil timbangan'), mode: 'decimal', bentuk: 'desimal' }) +
+      kolom('Berat telur (kg)', 'kg', d.kg, { ket: 'boleh diisi nanti', mode: 'decimal', bentuk: 'desimal' }) +
       kolom('Pakan habis (kg)', 'pakan', d.pakan, { ket: petunjuk((x) => kom(x.pakan), 'yang dimakan ayam'), mode: 'decimal', bentuk: 'desimal' }) +
       kolom('Ayam mati', 'mati', d.mati, { ket: 'isi kalau ada' }),
       besar(sudah ? 'Simpan perubahan' : 'Simpan ' + esc(k.nama), 'simpanCatat') + `<div class="nilai" id="nilai">${nilai()}</div>` +
       (sudah ? biasa('Hapus catatan ini', 'hapusCatat') : '') + biasa('Tambah / jual ayam', 'buka', 'data-nilai="Ayam"') +
+      (tunggu.length ? `<div class="awas"><strong>Berat telur yang belum diisi</strong>${tunggu.map((x) => biasa(`${esc(x.nama)} · ${namaTgl(x.tgl)}`, 'isiBerat', `data-nilai="${x.tgl}|${esc(x.id)}"`)).join('')}</div>` : '') +
       (perluCadangan ? `<div class="ingat"><strong>Data belum dicadangkan</strong><span>Kalau HP hilang atau rusak, catatan ikut hilang.</span>${biasa('Simpan cadangan', 'cadangkan')}</div>` : ''));
+  }
+
+  /* Catatan 14 hari sebelum hari ini yang beratnya masih kosong, supaya tidak terlupa. */
+  function belumBerat() {
+    if (S.tgl !== kini) return [];
+    return H.rentang(H.geser(kini, -14), H.geser(kini, -1)).reverse().flatMap((t) => db.kandang.filter((k) => catatan(t, k.id) && catatan(t, k.id).kg == null).map((k) => ({ tgl: t, id: k.id, nama: k.nama }))).slice(0, 6);
   }
 
   async function simpanCatat() {
     const d = draf(), tgl = S.tgl, kid = S.kid, ekor = ayamForm(), k = db.kandang.find((x) => x.id === kid);
-    if (!isi(d.butir) || !isi(d.kg) || !isi(d.pakan)) return toast('Isi dulu telur (butir), telur (kg), dan pakan. Tulis 0 kalau memang tidak ada.', true);
-    const r = { butir: bulat(d.butir), kg: desimal(d.kg), pakan: desimal(d.pakan), mati: bulat(d.mati) };
+    if (!isi(d.butir) || !isi(d.pakan)) return toast('Isi dulu jumlah telur dan pakan. Tulis 0 kalau memang tidak ada.', true);
+    const r = { butir: bulat(d.butir), kg: isi(d.kg) ? desimal(d.kg) : bulat(d.butir) ? null : 0, pakan: desimal(d.pakan), mati: bulat(d.mati) };
     if (r.mati > ekor) return toast(`Ayam di ${k.nama} hanya ${titik(ekor)} ekor.`, true);
     const gram = r.butir && r.kg ? r.kg * 1000 / r.butir : 60, perEkor = r.pakan * 1000 / Math.max(1, ekor);
     const aneh = r.butir > ekor * 1.05 ? `Telurnya ${titik(r.butir)} butir, padahal ayamnya ${titik(ekor)} ekor.` : gram > 85 || gram < 30 ? `Dari angka ini, 1 butir telur beratnya ${titik(gram)} gram. Biasanya sekitar 60 gram.` : perEkor > 250 ? `Dari angka ini, 1 ayam makan ${titik(perEkor)} gram sehari. Biasanya sekitar 110 gram.` : '';
@@ -139,9 +146,9 @@
       return toast('Jumlah ayam mati terlalu banyak dibanding ayam yang sudah dijual setelah tanggal ini.', true);
     }
     delete S.d[tgl + '|' + kid]; simpanDraf();
-    const lanjut = kandangAktif(tgl).find((x) => !catatan(tgl, x.id));
+    const ks = kandangAktif(tgl), baru = ks.find((x) => !catatan(tgl, x.id)), lanjut = baru || (r.kg != null && ks.find((x) => catatan(tgl, x.id).kg == null));
     if (lanjut) S.kid = lanjut.id;
-    toast(`${k.nama} tersimpan. ${lanjut ? 'Lanjut ' + lanjut.nama + '.' : 'Semua kandang sudah dicatat.'}`);
+    toast(`${k.nama} tersimpan. ${baru ? 'Lanjut ' + baru.nama + '.' : lanjut ? 'Lanjut berat telur ' + lanjut.nama + '.' : r.kg == null ? 'Beratnya bisa diisi nanti.' : 'Semua kandang sudah dicatat.'}`);
     gambar(true);
   }
 
@@ -161,7 +168,7 @@
   /* ---------- UNTUNG ---------- */
   function layarUntung() {
     const n = S.masa, u = H.untung(db, kini, n), awal = H.tanggalAwal(db);
-    if (!u.hari) return masaPil() + kosongkan('Belum ada catatan telur.');
+    if (!u.hari) return masaPil() + (Object.keys(db.harian).length ? kartu('<h2>Untung belum bisa dihitung</h2>' + ket(n === 1 ? 'Semua kandang harus sudah dicatat dan berat telurnya sudah diisi.' : 'Berat telurnya belum diisi.')) + besar('Buka Catat', 'layar', 'data-nilai="Catat"') : kosongkan('Belum ada catatan telur.'));
     const tua = db.kandang.map((k) => {
       const e = H.hidup(db, k.id, kini), r = e && H.terakhir(db, k.id, kini, 7);
       if (!r || r.butir / e >= 0.7) return '';
@@ -169,15 +176,15 @@
       return pernah ? `<div class="awas"><strong>${esc(k.nama)}: telur sedikit</strong><span>Hanya ${Math.round(r.butir / e * 100)} dari 100 ayam bertelur. Cek kesehatan ayam, pakan, dan umurnya.</span></div>` : '';
     }).join('');
     const c = [];
-    if (n === 1 && u.dicatat < u.perlu) c.push(`${u.dicatat} dari ${u.perlu} kandang sudah dicatat hari ini. Sisanya memakai catatan terakhir.`);
-    if (n > 1) c.push(`${u.hari} dari ${n} hari ada catatannya. Hanya hari itu yang dihitung.`);
+    if (n > 1) c.push(`Dihitung dari ${u.hari} hari yang catatannya lengkap.${u.tercatat > u.hari ? ` ${u.tercatat - u.hari} hari lain belum dihitung karena berat telurnya belum diisi atau ada kandang yang belum dicatat.` : ''}`);
     c.push('Biaya lain adalah rata-rata 30 hari terakhir. Tabungan ganti ayam adalah uang yang disisihkan untuk membeli ayam baru nanti.');
     if (awal && H.geser(awal, 29) > kini) c.push('Catatan belum genap 30 hari, jadi biaya lain masih terlihat lebih kecil.');
     const per = H.KATEGORI.filter((k) => u.per[k[0]]);
-    return dua(masaPil() + kartu(garis('Jual telur', rp(u.jual)) + garis('Pakan', rp(-u.pakan)) + garis('Biaya lain', rp(-u.lain)) + garis('Tabungan ganti ayam', rp(-u.sisih)) + garis(u.bersih < 0 ? 'Rugi' : 'Sisa untung', rp(u.bersih), 'akhir ' + (u.bersih < 0 ? 'merah' : 'hijau'))) + ket(c.join(' ')),
+    const kemarin = n === 1 && u.tgl !== kini ? `<div class="awas"><strong>Ini untung ${namaTgl(u.tgl).replace(/^Kemarin/, 'kemarin')}</strong><span>Untung hari ini muncul setelah semua kandang dicatat dan berat telurnya diisi.</span></div>` : '';
+    return dua(masaPil() + kemarin + kartu(garis('Jual telur', rp(u.jual)) + garis('Pakan', rp(-u.pakan)) + garis('Biaya lain', rp(-u.lain)) + garis('Tabungan ganti ayam', rp(-u.sisih)) + garis(u.bersih < 0 ? 'Rugi' : 'Sisa untung', rp(u.bersih), 'akhir ' + (u.bersih < 0 ? 'merah' : 'hijau'))) + ket(c.join(' ')),
       tua + (per.length ? kartu('<h2>Isi biaya lain</h2>' + per.map((k) => garis(namaKat(k[0]), rp(u.per[k[0]] * u.hari))).join('')) : ket('Belum ada biaya lain yang dicatat dalam 30 hari terakhir.')));
   }
-  const masaPil = () => `<div class="tiga">${[[1, 'Hari ini'], [7, '7 hari'], [30, '30 hari']].map(([n, t]) => pil(t, S.masa === n, 'masa', n, 'kotak')).join('')}</div>`;
+  const masaPil = () => `<div class="tiga">${[[1, 'Sehari'], [7, '7 hari'], [30, '30 hari']].map(([n, t]) => pil(t, S.masa === n, 'masa', n, 'kotak')).join('')}</div>`;
   const kosongkan = (t) => kartu(`<h2>${t}</h2>` + ket('Isi dulu di menu Catat, nanti hasilnya muncul di sini.')) + besar('Buka Catat', 'layar', 'data-nilai="Catat"');
 
   /* ---------- HARGA ---------- */
@@ -185,10 +192,10 @@
   function hasilHarga() {
     const g = hargaDraf(), m = H.modalKg(db, kini, g.hp);
     if (!g.hp || !g.ht) return `<div class="status abu"><strong>Isi harga</strong><span>Isi harga pakan dan telur</span></div>`;
-    if (!m) return `<div class="status abu"><strong>Belum ada catatan</strong><span>Isi telur dan pakan di menu Catat dulu</span></div>`;
+    if (!m) return `<div class="status abu"><strong>Belum ada catatan</strong><span>Isi telur, berat, dan pakan di menu Catat dulu</span></div>`;
     const s = g.ht - m.modal, j = s < 0 ? 'rugi' : s < 2000 ? 'tipis' : 'untung';
     return `<div class="status ${j}"><strong>${j.toUpperCase()}</strong><span>${s < 0 ? 'Rugi' : 'Untung bersih'} Rp${titik(s * m.kgHari)} sehari</span></div>` +
-      kartu(garis('Modal 1 kg telur', rp(m.modal)) + garis(s < 0 ? 'Rugi per kg' : 'Untung per kg', rp(s))) + ket(`Jangan jual di bawah ${rp(m.modal)} per kg. Modal dihitung dari ${m.hari} hari catatan terakhir, sudah termasuk pakan, biaya lain, tabungan ganti ayam, dan kerugian ayam mati.`);
+      kartu(garis('Modal 1 kg telur', rp(m.modal)) + garis(s < 0 ? 'Rugi per kg' : 'Untung per kg', rp(s))) + ket(`Jangan jual di bawah ${rp(m.modal)} per kg. Modal dihitung dari ${m.hari} hari terakhir yang catatannya lengkap, sudah termasuk pakan, biaya lain, tabungan ganti ayam, dan kerugian ayam mati.`);
   }
   function layarHarga() {
     const g = hargaDraf();
@@ -219,6 +226,7 @@
     return h;
   }
   const uangAkhir = (o) => H.uangMasuk(o) - H.uangKeluar(o);
+  const ringkasTelur = (o) => titik(o.butir) + ' butir · ' + (!o.belum ? berat(o.kg) : o.kg ? berat(o.kg) + ', ada yang belum ditimbang' : 'berat belum diisi');
   const labelAkhir = (n) => (n >= 0 ? 'Sisa uang' : S.jangka === 'Selama beternak' ? 'Modal belum kembali' : 'Uang kurang');
 
   function titikGrafik(r) {
@@ -245,16 +253,16 @@
   }
   function rincian(b, r) {
     if (S.jangka === 'Selama beternak') return garis('Uang masuk', rp(H.uangMasuk(b.o))) + garis('Pakan', rp(-b.o.uangPakan)) + garis('Biaya lain', rp(-b.o.biaya)) + (b.o.beli ? garis('Beli ayam', rp(-b.o.beli)) : '') + garis(uangAkhir(b.o) < 0 ? 'Uang kurang' : 'Sisa uang', rp(uangAkhir(b.o))) + biasa('Buka bulan ini', 'bukaBulan', `data-nilai="${b.id}"`);
-    if (S.jangka === 'Sebulan') return [...b.tgls].reverse().map((t) => { const o = r.o(t); return `<div class="garis"><span><strong>${namaTgl(t)}</strong><br>${o.hari ? titik(o.butir) + ' butir · ' + berat(o.kg) : 'Telur belum dicatat'}</span><button class="kecil" data-aksi="perbaiki" data-nilai="${t}">${o.hari ? 'Perbaiki' : 'Isi'}</button></div>`; }).join('');
+    if (S.jangka === 'Sebulan') return [...b.tgls].reverse().map((t) => { const o = r.o(t); return `<div class="garis"><span><strong>${namaTgl(t)}</strong><br>${o.hari ? ringkasTelur(o) : 'Telur belum dicatat'}</span><button class="kecil" data-aksi="perbaiki" data-nilai="${t}">${o.hari ? 'Perbaiki' : 'Isi'}</button></div>`; }).join('');
     const t = b.id, h = db.harian[t] || {};
-    return db.kandang.filter((k) => h[k.id]).map((k) => { const x = h[k.id]; return `<div class="garis tumpuk"><strong>${esc(k.nama)}</strong><span>${titik(x.butir)} butir · ${berat(x.kg)} telur · ${berat(x.pakan)} pakan${x.mati ? ' · ' + titik(x.mati) + ' mati' : ''}</span></div>`; }).join('') +
+    return db.kandang.filter((k) => h[k.id]).map((k) => { const x = h[k.id]; return `<div class="garis tumpuk"><strong>${esc(k.nama)}</strong><span>${titik(x.butir)} butir · ${x.kg == null ? 'berat belum diisi' : berat(x.kg)} · pakan ${berat(x.pakan)}${x.mati ? ' · ' + titik(x.mati) + ' mati' : ''}</span></div>`; }).join('') +
       db.biaya.filter((x) => x.tgl === t).map((x) => garis('Bayar ' + namaKat(x.kat).toLowerCase(), rp(x.rp))).join('') +
       db.ayam.filter((x) => x.tgl === t).map((x) => garis(`${x.jenis === 'beli' ? 'Beli ayam' : 'Jual afkir'} ${titik(x.ekor)} ekor`, rp(x.uang))).join('') +
       biasa(Object.keys(h).length ? 'Perbaiki catatan telur' : 'Isi catatan telur', 'perbaiki', `data-nilai="${t}"`) + biasa('Lihat / tambah biaya', 'biayaTgl', `data-nilai="${t}"`);
   }
   function teksWa(r) {
     const o = r.tot, n = uangAkhir(o), kapan = S.jangka === 'Sebulan' ? namaBulan(S.bulan) : pendek(r.tgls[0]) + (S.jangka === 'Selama beternak' ? ' ' + r.tgls[0].slice(0, 4) : '') + ' – ' + pendek(kini) + ' ' + kini.slice(0, 4);
-    return [(db.contoh ? 'CONTOH – ' : '') + 'Laporan telur ' + S.jangka.toLowerCase(), kapan, '', `Telur: ${berat(o.kg)} (${titik(o.butir)} butir)`, 'Pakan: ' + berat(o.pakan), `Ayam mati: ${titik(o.mati)} ekor`, 'Uang masuk: ' + rp(H.uangMasuk(o)), 'Uang keluar: ' + rp(H.uangKeluar(o)), labelAkhir(n) + ': Rp' + titik(n)].join('\n');
+    return [(db.contoh ? 'CONTOH – ' : '') + 'Laporan telur ' + S.jangka.toLowerCase(), kapan, '', `Telur: ${berat(o.kg)} (${titik(o.butir)} butir)`, ...(o.belum ? [`(${titik(o.belum)} catatan belum ditimbang)`] : []), 'Pakan: ' + berat(o.pakan), `Ayam mati: ${titik(o.mati)} ekor`, 'Uang masuk: ' + rp(H.uangMasuk(o)), 'Uang keluar: ' + rp(H.uangKeluar(o)), labelAkhir(n) + ': Rp' + titik(n)].join('\n');
   }
   /* Ayam dibeli jauh sebelum catatan telur pertama: hasil penjualan lamanya tidak diketahui aplikasi. */
   function sebelumAplikasi() { const t = Object.keys(db.harian).sort()[0] || kini; return db.ayam.some((a) => a.jenis === 'beli' && H.geser(a.tgl, 14) < t); }
@@ -262,13 +270,13 @@
     const r = riwayat(), o = r.tot, n = uangAkhir(o), bulan = S.jangka === 'Sebulan';
     const pilih = `<div class="tiga">${['Seminggu', 'Sebulan', 'Selama beternak'].map((t) => pil(t, S.jangka === t, 'jangka', t, 'kotak')).join('')}</div>`;
     const bln = bulan ? `<div class="kartu bulan"><div class="garis"><strong>${namaBulan(S.bulan)}</strong><button class="kecil kuning" data-aksi="pilihBulan" aria-expanded="${S.pilihBulan}">${S.pilihBulan ? 'Tutup' : 'Ganti bulan'}</button></div>${S.pilihBulan ? `<div class="kisi">${daftarBulan().map((b) => pil(namaBulan(b), b === S.bulan, 'bukaBulan', b, 'kotak')).join('')}</div>` : ''}</div>` : '';
-    const total = kartu(garis('Telur', berat(o.kg)) + garis('Jumlah telur', titik(o.butir) + ' butir') + garis('Pakan', berat(o.pakan)) + garis('Ayam mati', titik(o.mati) + ' ekor') + garis('Uang jual telur', rp(o.uangTelur)) + (o.afkir ? garis('Uang jual afkir', rp(o.afkir)) : '') + garis('Uang pakan', rp(-o.uangPakan)) + garis('Biaya lain', rp(-o.biaya)) + (o.beli ? garis('Beli ayam', rp(-o.beli)) : '') + garis(labelAkhir(n), rp(n), 'akhir ' + (n < 0 ? 'merah' : 'hijau')));
+    const total = (o.belum ? `<div class="awas"><strong>${titik(o.belum)} catatan belum ada beratnya</strong><span>Uang dari telur itu belum masuk hitungan di bawah.</span></div>` : '') + kartu(garis('Jumlah telur', titik(o.butir) + ' butir') + garis('Berat telur', berat(o.kg)) + garis('Pakan', berat(o.pakan)) + garis('Ayam mati', titik(o.mati) + ' ekor') + garis('Uang jual telur', rp(o.uangTelur)) + (o.afkir ? garis('Uang jual afkir', rp(o.afkir)) : '') + garis('Uang pakan', rp(-o.uangPakan)) + garis('Biaya lain', rp(-o.biaya)) + (o.beli ? garis('Beli ayam', rp(-o.beli)) : '') + garis(labelAkhir(n), rp(n), 'akhir ' + (n < 0 ? 'merah' : 'hijau')));
     const w = teksWa(r), wa = biasa('Kirim laporan ke WhatsApp', 'wa', `aria-expanded="${S.wa}"`) + (S.wa ? `<div class="wa"><p>${esc(w)}</p><a class="besar" href="https://wa.me/?text=${encodeURIComponent(w)}" target="_blank" rel="noopener">Buka WhatsApp</a></div>` : '');
     const daftar = r.baris.filter((b) => S.jangka !== 'Selama beternak' || b.o.hari || b.o.biaya || b.o.beli || b.o.afkir).map((b) => {
       const x = b.o, ada = x.hari || x.biaya || x.beli || x.afkir, buka = S.buka === b.id;
-      return `<div class="kartu item ${buka ? 'buka' : ''}"><button data-aksi="item" data-nilai="${b.id}" aria-expanded="${buka}"><span><strong>${b.judul}</strong><span>${x.hari ? titik(x.butir) + ' butir · ' + berat(x.kg) : ada ? 'Telur belum dicatat' : 'Belum ada catatan'}</span>${ada ? `<small>Pakan ${berat(x.pakan)} · mati ${titik(x.mati)} · biaya ${rp(x.biaya)}</small>` : ''}</span><b>${buka ? 'Tutup' : 'Lihat'}</b></button>${buka ? `<div class="isi">${rincian(b, r)}</div>` : ''}</div>`;
+      return `<div class="kartu item ${buka ? 'buka' : ''}"><button data-aksi="item" data-nilai="${b.id}" aria-expanded="${buka}"><span><strong>${b.judul}</strong><span>${x.hari ? ringkasTelur(x) : ada ? 'Telur belum dicatat' : 'Belum ada catatan'}</span>${ada ? `<small>Pakan ${berat(x.pakan)} · mati ${titik(x.mati)} · biaya ${rp(x.biaya)}</small>` : ''}</span><b>${buka ? 'Tutup' : 'Lihat'}</b></button>${buka ? `<div class="isi">${rincian(b, r)}</div>` : ''}</div>`;
     }).join('');
-    return dua(pilih + bln + total + ket('Semua telur siap jual dianggap sudah terjual. Angkanya bisa berbeda dari menu Untung, karena di sana biaya dibagi rata per hari.' + (sebelumAplikasi() && S.jangka === 'Selama beternak' ? ' <strong>Telur yang dijual sebelum memakai aplikasi ini tidak ikut dihitung,</strong> jadi modal yang sebenarnya sudah kembali bisa lebih banyak.' : '')) + wa,
+    return dua(pilih + bln + total + ket('Semua telur yang sudah ditimbang dianggap sudah terjual. Angkanya bisa berbeda dari menu Untung, karena di sana biaya dibagi rata per hari.' + (sebelumAplikasi() && S.jangka === 'Selama beternak' ? ' <strong>Telur yang dijual sebelum memakai aplikasi ini tidak ikut dihitung,</strong> jadi modal yang sebenarnya sudah kembali bisa lebih banyak.' : '')) + wa,
       grafik(r) + `<h2>${{ Seminggu: 'Per hari', Sebulan: 'Per minggu' }[S.jangka] || 'Per bulan'}</h2>` + daftar);
   }
 
@@ -405,7 +413,7 @@
   const LAYAR = { Catat: layarCatat, Riwayat: layarRiwayat, Biaya: layarBiaya, Untung: layarUntung, Harga: layarHarga, Ayam: layarAyam, Tambah: layarTambah, Jual: layarJual, Ubah: layarUbah, UbahKandang: layarUbahKandang, UbahHarga: layarUbahHarga, Atur: layarAtur };
   function kepala() {
     const ekor = titik(H.totalHidup(db, kini)) + ' ekor ayam';
-    if (S.layar === 'Untung') { const u = H.untung(db, kini, S.masa); return [{ 1: 'Hari ini', 7: '7 hari terakhir', 30: '30 hari terakhir' }[S.masa], u.hari ? (u.bersih < 0 ? 'Rugi ' : 'Untung ') + 'Rp' + titik(u.bersih) : 'Untung']; }
+    if (S.layar === 'Untung') { const u = H.untung(db, kini, S.masa); return [{ 1: u.tgl ? namaTgl(u.tgl) : 'Hari ini', 7: '7 hari terakhir', 30: '30 hari terakhir' }[S.masa], u.hari ? (u.bersih < 0 ? 'Rugi ' : 'Untung ') + 'Rp' + titik(u.bersih) : 'Untung']; }
     if (S.layar === 'Catat') { const k = db.kandang.find((x) => x.id === S.kid); return [k ? `${k.nama} · ${titik(ayamForm())} ekor` : ekor, 'Catat telur']; }
     return { Riwayat: ['Semua catatan', 'Riwayat'], Biaya: ['Selain pakan', 'Biaya'], Harga: ['Ubah harga, lihat hasilnya', 'Cek Harga'], Ayam: [ekor, 'Ayam saya'], Tambah: [ekor, 'Tambah ayam'], Jual: [ekor, 'Jual ayam afkir'], Ubah: [ekor, 'Ubah catatan'], UbahKandang: [ekor, 'Ubah kandang'], UbahHarga: ['Harga yang disimpan', 'Ubah harga'], Atur: [ekor, 'Atur'] }[S.layar];
   }
@@ -527,6 +535,7 @@
       simpanDraf(); S.kid = null; S.f = {}; S.langkah = 0; S.layar = db.kandang.length ? 'Ayam' : 'Catat'; toast(`${k.nama} dihapus.`); gambar(true);
     },
     kandangBaru: () => { pindah('Tambah'); S.f.kid = 'baru'; gambar(); },
+    isiBerat: (n) => { const [t, k] = n.split('|'); S.tgl = t; S.kid = k; gambar(true); const e = $('isi').querySelector('[name=kg]'); if (e) e.focus(); },
     hariIni: () => { S.tgl = kini; S.kid = null; gambar(true); },
     ubahHarga: (n) => { const h = db.harga.find((x) => x.tgl === n); S.f = { id: n, hp: titik(h.hp), ht: titik(h.ht), tglAyam: n }; S.layar = 'UbahHarga'; gambar(true); },
     simpanUbahHarga: () => {
