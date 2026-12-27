@@ -15,7 +15,7 @@ Cadangan dibuat lewat **Atur → Simpan cadangan**.
 ## Untuk yang mengubah kode
 - Tidak perlu dirakit. `hitung.js` berisi hitungan, `app.js` layar, `style.css` tampilan.
 - Uji hitungan: `node uji/uji.js`
-- Setelah mengubah file, naikkan angka `VERSI` di `sw.js`.
+- Setelah mengubah file, naikkan angka `VERSI` di `sw.js` dan `app.js` (harus sama).
 
 ## Cara menghitung modal 1 kg telur
 (uang pakan + rata-rata biaya lain + tabungan ganti ayam) dibagi kg telur siap jual, dari 7 hari catatan terakhir.
