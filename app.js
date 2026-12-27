@@ -32,7 +32,7 @@
 
   /* ---------- keadaan layar ---------- */
   let kini = H.teksTgl(new Date());
-  const S = { layar: 'Catat', tgl: kini, kid: null, d: {}, masa: 1, jangka: 'Seminggu', bulan: kini.slice(0, 7), pilihBulan: false, buka: null, gk: 'Semua', batang: null, wa: false, hp: null, ht: null, f: {} };
+  const S = { layar: 'Catat', tgl: kini, kid: null, d: {}, masa: 1, jangka: 'Seminggu', bulan: kini.slice(0, 7), pilihBulan: false, buka: null, gk: 'Semua', batang: null, langkah: 0, wa: false, hp: null, ht: null, f: {} };
 
   /* ---------- alat tulis angka ---------- */
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -330,9 +330,26 @@
 
   /* ---------- layar awal ---------- */
   const formAwal = () => { if (S.f.awal) return; S.f = { awal: true, nk: 'Kandang A', jml: '', harga: '', tglAyam: kini, hp: '', ht: '' }; };
+  const LANGKAH = ['', 'Ayamnya ada berapa?', 'Dulu belinya berapa?', 'Harga sekarang berapa?'];
   function layarAwal() {
     formAwal();
-    return `<div class="sempit">${ket('Isi sekali saja. Kalau ayamnya sudah lama ada, tulis jumlah yang masih hidup dan perkiraan harganya.')}${formAyam()}${kolom('Harga pakan 1 kg (Rp)', 'hp', S.f.hp)}${kolom('Harga telur 1 kg (Rp)', 'ht', S.f.ht)}${besar('Mulai mencatat', 'mulai')}${biasa('Lihat contoh dulu', 'contoh')}${biasa('Pulihkan cadangan', 'pulihkan')}</div>`;
+    const n = S.langkah;
+    if (!n) return `<div class="sempit sambut"><img src="ikon/ikon-192.png" alt="" width="112" height="112"><h2>Catat telur setiap hari, langsung tahu untung atau rugi.</h2><p>Untuk peternak ayam petelur. Bisa dipakai tanpa internet.</p>${besar('Mulai', 'langkah', 'data-nilai="1"')}${biasa('Lihat contoh dulu', 'contoh')}<button class="tautan" data-aksi="pulihkan">Saya punya cadangan</button></div>`;
+    const isian = [
+      kolom('Nama kandang', 'nk', S.f.nk, { mode: 'text', bentuk: 'teks', kelas: 'teks' }) + kolom('Jumlah ayam', 'jml', S.f.jml, { ket: 'yang masih hidup' }) + ket('Punya kandang lain? Bisa ditambah nanti.'),
+      kolom('Harga 1 ayam (Rp)', 'harga', S.f.harga, { kelas: 'uang', ket: `<span id="totalBeli">${totalBeli()}</span>` }) + kolom('Tanggal beli', 'tglAyam', S.f.tglAyam, { jenis: 'date', bentuk: 'teks', kelas: 'tanggal', maks: kini }) + ket('Kalau lupa, isi perkiraan saja. Dipakai untuk menghitung kapan modal kembali.'),
+      kolom('Pakan 1 kg (Rp)', 'hp', S.f.hp) + kolom('Telur 1 kg (Rp)', 'ht', S.f.ht) + ket('Kalau harganya berubah, tinggal diganti di menu Harga.')
+    ][n - 1];
+    return `<div class="sempit"><div class="maju" role="img" aria-label="Langkah ${n} dari 3">${[1, 2, 3].map((x) => `<i class="${x <= n ? 'isi-maju' : ''}"></i>`).join('')}</div><h2 class="tanya">${LANGKAH[n]}</h2>${isian}${n < 3 ? besar('Lanjut', 'langkah', `data-nilai="${n + 1}"`) : besar('Selesai, mulai mencatat', 'mulai')}${biasa('Kembali', 'langkah', `data-nilai="${n - 1}"`)}</div>`;
+  }
+  function keLangkah(n) {
+    if (n > S.langkah) {
+      if (S.langkah === 1 && !(S.f.nk || '').trim()) return toast('Tulis dulu nama kandangnya.', true);
+      if (S.langkah === 1 && !bulat(S.f.jml)) return toast('Isi dulu jumlah ayam.', true);
+      if (S.langkah === 2 && !bulat(S.f.harga)) return toast('Isi dulu harga 1 ayam. Perkiraan juga boleh.', true);
+      if (S.langkah === 2 && !tglSah(S.f.tglAyam)) return toast('Tanggal beli belum benar.', true);
+    }
+    S.langkah = n; gambar(true);
   }
   function mulai() {
     const hp = bulat(S.f.hp), ht = bulat(S.f.ht);
@@ -351,7 +368,7 @@
     return { Riwayat: ['Semua catatan', 'Riwayat'], Biaya: ['Selain pakan', 'Biaya'], Harga: ['Ubah harga, lihat hasilnya', 'Cek Harga'], Ayam: [ekor, 'Ayam saya'], Tambah: [ekor, 'Beli ayam'], Jual: [ekor, 'Jual ayam afkir'], Atur: [ekor, 'Atur'] }[S.layar];
   }
   function gambar(atas) {
-    const awal = !db.kandang.length, isiLayar = awal ? layarAwal() : LAYAR[S.layar](), [a, b] = awal ? ['Selamat datang di', 'Catat Telur'] : kepala();
+    const awal = !db.kandang.length, isiLayar = awal ? layarAwal() : LAYAR[S.layar](), [a, b] = awal ? [S.langkah ? `Langkah ${S.langkah} dari 3` : 'Selamat datang di', 'Catat Telur'] : kepala();
     document.body.classList.toggle('awal', awal);
     $('sub').textContent = a; $('judul').textContent = b;
     $('contoh').hidden = !db.contoh;
@@ -425,10 +442,10 @@
     hapusSemua: async () => {
       if (!(await tanya('Hapus semua data?', 'Semua catatan telur, biaya, dan ayam akan hilang dan tidak bisa dikembalikan.', 'Ya, hapus semua'))) return;
       if (!db.contoh && !(await tanya('Yakin sekali lagi?', 'Pastikan cadangan sudah tersimpan.', 'Hapus sekarang'))) return;
-      ubah(() => { db = H.kosong(); }); S.d = {}; S.f = {}; S.kid = null; S.layar = 'Catat'; gambar(true);
+      ubah(() => { db = H.kosong(); }); S.d = {}; S.f = {}; S.kid = null; S.gk = 'Semua'; S.layar = 'Catat'; S.langkah = 0; gambar(true);
     },
-    mulai, contoh: () => { ubah(() => { db = H.buatContoh(kini); }); S.f = {}; S.d = {}; S.layar = 'Catat'; gambar(true); },
-    selesaiContoh: () => { ubah(() => { db = H.kosong(); }); S.f = {}; S.d = {}; S.kid = null; S.gk = 'Semua'; S.layar = 'Catat'; gambar(true); }
+    langkah: (n) => keLangkah(+n), mulai, contoh: () => { ubah(() => { db = H.buatContoh(kini); }); S.f = {}; S.d = {}; S.layar = 'Catat'; gambar(true); },
+    selesaiContoh: () => { ubah(() => { db = H.kosong(); }); S.f = {}; S.d = {}; S.kid = null; S.gk = 'Semua'; S.layar = 'Catat'; S.langkah = 1; gambar(true); }
   };
   document.addEventListener('click', (e) => { const t = e.target.closest('[data-aksi]'); if (t && !t.disabled) AKSI[t.dataset.aksi](t.dataset.nilai); });
 
@@ -462,5 +479,9 @@
 
   gambar(true);
   if (!bisaSimpan) toast('Browser ini tidak mengizinkan penyimpanan. Catatan akan hilang saat ditutup.', true);
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    const pernah = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (pernah) toast('Versi baru sudah siap. Tutup lalu buka lagi aplikasinya.'); });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 })();

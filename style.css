@@ -74,6 +74,11 @@ nav [aria-current]{background:var(--pilih)}
 .item.buka>button{background:var(--muda)}
 .isi{padding:0 16px 14px;display:flex;flex-direction:column}.isi .biasa{margin-top:8px}
 
+.sambut{text-align:center;padding-top:20px}.sambut img{margin:0 auto 4px;border-radius:26px}.sambut h2{font-size:25px;line-height:1.25;text-wrap:balance}.sambut p{margin:0 0 12px;color:var(--redup)}
+.tautan{border:0;background:none;color:var(--hijau);font-weight:700;text-decoration:underline;min-height:48px}
+.tanya{font-size:25px;line-height:1.25;margin:4px 0}
+.maju{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.maju i{height:8px;border-radius:4px;background:var(--tepi)}.maju .isi-maju{background:var(--hijau)}
+
 #pesan{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));transform:translate(-50%,20px);width:max-content;max-width:min(92vw,520px);background:var(--tinta);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s;z-index:5}
 #pesan.tampil{opacity:1;visibility:visible;transform:translate(-50%,0)}#pesan.salah{background:var(--merah)}
 dialog{border:0;border-radius:18px;padding:20px;width:min(92vw,420px);color:inherit}
