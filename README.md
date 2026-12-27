@@ -10,7 +10,7 @@ Bisa dipasang di layar utama HP atau tablet, dan jalan tanpa internet.
 
 ## Data
 Semua catatan disimpan di browser HP pengguna, tidak dikirim ke mana pun.
-Cadangan dibuat lewat **Atur → Simpan cadangan**.
+Salinan data dibuat lewat **Atur → Simpan salinan data**.
 
 ## Untuk yang mengubah kode
 - Tidak perlu dirakit. `hitung.js` berisi hitungan, `app.js` layar, `style.css` tampilan.
