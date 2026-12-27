@@ -17,10 +17,10 @@ function desain() {
 }
 
 let db = desain();
-let u = H.untung(db, hari, 1);
+let u = H.untung(db, [hari]);
 assert.equal(u.jual, 3159000); assert.equal(u.pakan, 2062500);
 dekat(u.lain, 166667); dekat(u.sisih, 310185); dekat(u.bersih, 619648);
-assert.equal(u.tgl, hari);
+assert.equal(H.hariLengkap(db, hari), hari);
 delete db.harian['2026-08-01']; db.ayam[0].ekor = 500; // modal A tetap 85 juta: sama dengan 500 ayam mati
 dekat(H.modalKg(db, hari, 7500).modal, 20900, 1);
 
@@ -63,13 +63,17 @@ assert.ok(!/[<>"]/.test(jahat.kandang[0].id));
 /* Berat boleh menyusul: harinya tidak dihitung sampai beratnya terisi. */
 db = desain(); db.harian['2026-12-26'] = JSON.parse(JSON.stringify(db.harian[hari]));
 db.harian[hari].B.kg = null;
-u = H.untung(db, hari, 1); assert.equal(u.tgl, '2026-12-26'); assert.equal(u.jual, 3159000);
-u = H.untung(db, hari, 7); assert.equal(u.hari, 1); assert.equal(u.tercatat, 2); assert.equal(u.pakan, 2062500);
+u = H.untung(db, [H.hariLengkap(db, hari)]); assert.equal(H.hariLengkap(db, hari), '2026-12-26'); assert.equal(u.jual, 3159000);
+u = H.untung(db, H.rentang('2026-12-21', hari)); assert.equal(u.hari, 1); assert.equal(u.tercatat, 2); assert.equal(u.pakan, 2062500);
 assert.equal(H.rekHari(db, hari).belum, 1); dekat(H.modalKg(db, hari, 7500).modal, 20900, 1);
 assert.equal(H.periksa(JSON.parse(JSON.stringify(db))).harian[hari].B.kg, null);
-delete db.harian[hari].B; assert.equal(H.untung(db, hari, 1).tgl, '2026-12-26');
-db.harian[hari].B = { butir: 0, kg: 0, pakan: 1, mati: 0 }; assert.equal(H.untung(db, hari, 1).tgl, hari);
+delete db.harian[hari].B; assert.equal(H.hariLengkap(db, hari), '2026-12-26');
+db.harian[hari].B = { butir: 0, kg: 0, pakan: 1, mati: 0 }; assert.equal(H.hariLengkap(db, hari), hari);
 
 /* Aplikasi kosong tidak error. */
-assert.equal(H.untung(H.kosong(), hari, 30).bersih, 0); assert.equal(H.modalKg(H.kosong(), hari, 1), null); assert.equal(H.tanggalAwal(H.kosong()), null);
+assert.equal(H.untung(H.kosong(), [hari]).bersih, 0); assert.equal(H.modalKg(H.kosong(), hari, 1), null); assert.equal(H.tanggalAwal(H.kosong()), null);
+/* Beli ayam di tengah minggu tidak membuat untung minggu itu jadi rugi besar. */
+db = desain(); const b0 = H.untung(db, [hari]).bersih; db.ayam.push({ id: 'q', tgl: hari, kandang: 'C', jenis: 'beli', ekor: 100, uang: 8500000 });
+assert.ok(b0 - H.untung(db, [hari]).bersih < 10000);
+db = H.buatContoh(hari); const okt = H.rentang('2026-10-01', '2026-10-31'); dekat(H.untung(db, okt).lain, H.jumlah(okt.map((t) => H.rekHari(db, t))).biaya, 1);
 console.log('Semua hitungan benar.');

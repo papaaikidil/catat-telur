@@ -88,9 +88,9 @@
   }
 
   /* Biaya selain pakan, dirata-rata dari 30 hari terakhir supaya hari gajian tidak terlihat rugi besar. */
-  function biayaRata(db, tgl) {
-    const awal = geser(tgl, -29), per = {}; let total = 0;
-    for (const b of db.biaya) if (b.tgl >= awal && b.tgl <= tgl) { per[b.kat] = (per[b.kat] || 0) + b.rp / 30; total += b.rp / 30; }
+  function biayaRata(db, tgl, lama = 30) {
+    const awal = geser(tgl, 1 - lama), per = {}; let total = 0;
+    for (const b of db.biaya) if (b.tgl >= awal && b.tgl <= tgl) { per[b.kat] = (per[b.kat] || 0) + b.rp / lama; total += b.rp / lama; }
     return { per, total };
   }
 
@@ -108,18 +108,15 @@
     return db.kandang.every((k) => db.harian[tgl][k.id] || !hidup(db, k.id, tgl));
   }
 
-  function untung(db, hariIni, n) {
-    const rata = biayaRata(db, hariIni);
-    let tgls, tercatat = 0;
-    if (n === 1) {
-      tgls = rentang(geser(hariIni, -7), hariIni).filter((t) => lengkap(db, t)).slice(-1);
-      tercatat = tgls.length;
-    } else {
-      const semua = rentang(geser(hariIni, 1 - n), hariIni).filter((t) => Object.keys(db.harian[t] || {}).length);
-      tercatat = semua.length; tgls = semua.filter((t) => lengkap(db, t));
-    }
-    const o = jumlah(tgls.map((t) => rekHari(db, t))), hari = tgls.length, lain = rata.total * hari, sisih = sisihHari(db, hariIni) * hari;
-    return { kg: o.kg, jual: o.uangTelur, pakan: o.uangPakan, lain, sisih, bersih: o.uangTelur - o.uangPakan - lain - sisih, hari, tercatat, tgl: tgls[tgls.length - 1] || null, per: rata.per };
+  /* Hari lengkap terbaru, paling jauh seminggu ke belakang. */
+  const hariLengkap = (db, hariIni) => rentang(geser(hariIni, -7), hariIni).filter((t) => lengkap(db, t)).pop() || null;
+
+  /* Untung bersih untuk sekumpulan tanggal (berurutan). Satu bulan penuh memakai biaya yang benar-benar dibayar bulan itu. Beli dan jual ayam tidak ikut, karena sudah diwakili tabungan ganti ayam. */
+  function untung(db, tgls) {
+    const semua = tgls.filter((t) => Object.keys(db.harian[t] || {}).length), siap = semua.filter((t) => lengkap(db, t)), akhir = tgls[tgls.length - 1];
+    const o = jumlah(siap.map((t) => rekHari(db, t))), hari = siap.length, rata = hari ? biayaRata(db, akhir, tgls.length >= 28 ? tgls.length : 30) : { per: {}, total: 0 };
+    const lain = rata.total * hari, sisih = hari ? sisihHari(db, akhir) * hari : 0;
+    return { kg: o.kg, jual: o.uangTelur, pakan: o.uangPakan, lain, sisih, bersih: o.uangTelur - o.uangPakan - lain - sisih, hari, tercatat: semua.length, per: rata.per };
   }
 
   /* Modal 1 kg telur, dari 7 hari lengkap yang terbaru. */
@@ -174,6 +171,6 @@
     return db;
   }
 
-  const H = { KATEGORI, teksTgl, keTgl, geser, rentang, kosong, hargaPada, kelompok, hidup, totalHidup, sisihHari, jumlah, rekHari, uangMasuk, uangKeluar, tanggalAwal, biayaRata, terakhir, lengkap, untung, modalKg, periksa, buatContoh };
+  const H = { KATEGORI, teksTgl, keTgl, geser, rentang, kosong, hargaPada, kelompok, hidup, totalHidup, sisihHari, jumlah, rekHari, uangMasuk, uangKeluar, tanggalAwal, biayaRata, terakhir, lengkap, hariLengkap, untung, modalKg, periksa, buatContoh };
   if (typeof module !== 'undefined' && module.exports) module.exports = H; else akar.Hitung = H;
 })(this);
